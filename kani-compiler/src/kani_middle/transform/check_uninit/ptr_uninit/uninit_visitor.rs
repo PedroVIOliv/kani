@@ -17,6 +17,7 @@ use crate::{
         },
     },
     kani_middle::{
+        kani_functions::{KaniFunction, KaniHook},
         nonnull_pointee,
         points_to::{resolve_callee, unsupported_call_reason},
     },
@@ -829,6 +830,19 @@ impl MirVisitor for CheckUninitVisitor<'_> {
                                 }
                                 _ => {}
                             }
+                        } else if matches!(
+                            KaniFunction::try_from(instance),
+                            Ok(KaniFunction::Hook(KaniHook::SliceValidityAssume))
+                        ) {
+                            // Unbounded slice/Vec generators allocate raw storage via `alloc` and
+                            // establish `len` initialized, valid nondeterministic `T` elements
+                            // through this hook.
+                            self.push_target(MemoryInitOp::SetSliceChunk {
+                                operand: args[0].clone(),
+                                count: args[1].clone(),
+                                value: true,
+                                position: InsertPosition::After,
+                            });
                         } else {
                             self.instrument_call_with_body(&instance, args, destination);
                         }
