@@ -38,7 +38,13 @@ Use [the branch build](README.md) from the repository root. The study writes log
 export KANI="$PWD/scripts/kani"
 mkdir -p target/utf8-proofs
 cp utf8-investigation/probe.rs target/utf8-proofs/
-(cd target/utf8-proofs && "$KANI" -Z symbolic-utf8 --solver minisat probe.rs)
+(
+  cd target/utf8-proofs || exit 1
+  for proof in length projection_rule preserve validate_byte; do
+    "$KANI" -Z symbolic-utf8 --solver minisat --exact --harness "experiment::$proof" probe.rs || exit 1
+  done
+  "$KANI" -Z symbolic-utf8 --solver cadical --exact --harness experiment::reference probe.rs
+)
 python3 -B utf8-investigation/study.py audit
 cargo test --locked -p cprover_bindings -p kani_metadata -p kani-driver -p kani-compiler
 ```
