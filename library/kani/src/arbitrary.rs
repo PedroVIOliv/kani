@@ -193,6 +193,56 @@ pub fn any_slice_ref_unbounded<T>() -> &'static [T] {
     unsafe { std::slice::from_raw_parts(ptr as *const T, len) }
 }
 
+// The projection uses an independent, unconstrained GOTO array as its source.
+// Initialize the destination before creating any Rust reference to its contents.
+fn utf8_storage(len: usize) -> &'static mut [u8] {
+    crate::assume(len <= isize::MAX as usize);
+    let layout = std::alloc::Layout::array::<u8>(len.max(1)).unwrap();
+    // SAFETY: The layout is nonzero. Intentionally leak the allocation for the harness.
+    let ptr = unsafe { std::alloc::alloc_zeroed(layout) };
+    crate::assume(!ptr.is_null());
+    // SAFETY: Fresh, non-null, byte aligned and initialized for at least len bytes.
+    unsafe { std::slice::from_raw_parts_mut(ptr, len) }
+}
+
+/// Generate an immutable UTF-8 string of any length in the backend's allocation domain.
+/// The allocation lives for the duration of verification. Scans still need loop bounds.
+#[crate::unstable(
+    feature = "symbolic-utf8",
+    issue = 4890,
+    reason = "experimental UTF-8 projection"
+)]
+#[kanitool::fn_marker = "AnyStrRefUnboundedModel"]
+#[inline(never)]
+pub fn any_str_ref_unbounded() -> &'static str {
+    let bytes = utf8_storage(crate::any());
+    if !bytes.is_empty() {
+        project_utf8(bytes.as_mut_ptr(), bytes.len(), std::ptr::null_mut());
+    }
+    // SAFETY: The hook retains complete UTF-8 scalars and replaces all other bytes with NUL.
+    unsafe { std::str::from_utf8_unchecked(bytes) }
+}
+
+/// Research-only observer for checking the projection before constructing a string.
+/// Both allocations have equal length. The first is the original arbitrary input.
+#[doc(hidden)]
+#[crate::unstable(feature = "symbolic-utf8", issue = 4890, reason = "UTF-8 projection proofs")]
+#[inline(never)]
+pub fn any_utf8_bytes_with_source() -> (&'static [u8], &'static [u8]) {
+    let raw = utf8_storage(crate::any());
+    let dst = utf8_storage(raw.len());
+    if !dst.is_empty() {
+        project_utf8(dst.as_mut_ptr(), dst.len(), raw.as_mut_ptr());
+    }
+    (raw, dst)
+}
+
+#[kanitool::fn_marker = "ProjectUtf8Hook"]
+#[inline(never)]
+fn project_utf8(_dst: *mut u8, _len: usize, _witness: *mut u8) {
+    unreachable!("UTF-8 projection requires the Kani compiler")
+}
+
 /// Generate a mutable slice of *unbounded* nondeterministic length: as
 /// `any_slice_ref_unbounded`, but returning `&mut [T]`. Each call produces a fresh (leaked)
 /// allocation, so the returned slice is exclusive by construction; writes through it are

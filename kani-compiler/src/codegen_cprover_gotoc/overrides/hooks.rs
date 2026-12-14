@@ -1470,7 +1470,9 @@ fn scan_quantifier_expr(expr: &Expr, scan: QuantifierScan<'_>) -> bool {
         | BinOp { lhs, rhs, .. }
         | Index { array: lhs, index: rhs }
         | ReadOk { ptr: lhs, size: rhs } => has_expr(lhs) || has_expr(rhs),
-        Forall { variable, domain } | Exists { variable, domain } => {
+        ArrayComprehension { variable, body: domain }
+        | Forall { variable, domain }
+        | Exists { variable, domain } => {
             let nested_check =
                 if let QuantifierScan::Nested { checked_variables, parent_has_checks } = scan {
                     parent_has_checks
@@ -1703,10 +1705,13 @@ fn collect_assignments(stmt: &Stmt, map: &mut HashMap<InternedString, Expr>) {
     }
 }
 
+mod utf8;
+
 pub fn fn_hooks() -> GotocHooks {
     let kani_lib_hooks = [
         (KaniHook::Assert, Rc::new(Assert) as Rc<dyn GotocHook>),
         (KaniHook::Assume, Rc::new(Assume)),
+        (KaniHook::ProjectUtf8, Rc::new(utf8::ProjectUtf8)),
         (KaniHook::SliceValidityAssume, Rc::new(SliceValidityAssume)),
         (KaniHook::Exists, Rc::new(Exists)),
         (KaniHook::Forall, Rc::new(Forall)),

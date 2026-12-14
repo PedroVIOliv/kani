@@ -129,6 +129,7 @@ impl CodegenUnits {
                     ]
                     .iter()
                     .all(|m| kani_fns.contains_key(&(*m).into())),
+                    crate::kani_middle::symbolic_str_model(queries),
                     &NondetFnModels {
                         fn0: kani_fns.get(&KaniModel::NondetFn0.into()).copied(),
                         fn1: kani_fns.get(&KaniModel::NondetFn1.into()).copied(),
@@ -1213,6 +1214,7 @@ fn automatic_harness_partition(
     smart_pointer_models: SmartPointerModels,
     assert_fns: crate::kani_middle::mined_invariants::AssertFns,
     unbounded_slice_available: bool,
+    symbolic_str_model: Option<FnDef>,
     nondet_fns: &NondetFnModels,
 ) -> (Vec<(Instance, AutoHarnessCaveats)>, BTreeMap<String, AutoHarnessSkipReason>) {
     let crate_fn_defs = rustc_public::local_crate().fn_defs().into_iter().collect::<FxHashSet<_>>();
@@ -1313,6 +1315,9 @@ fn automatic_harness_partition(
             // size (results hold for *all* lengths -- unbounded, so no bound caveat), when the
             // optional alloc-requiring models are present. This takes precedence over the
             // bounded slice/string support classified by `autoharness_supported_arg_ty`.
+            if crate::kani_middle::symbolic_str_instance(symbolic_str_model, arg.ty).is_some() {
+                continue;
+            }
             if unbounded_slice_available {
                 let slice_ok = match arg.ty.kind() {
                     TyKind::RigidTy(RigidTy::Ref(_, inner, _)) => match inner.kind() {

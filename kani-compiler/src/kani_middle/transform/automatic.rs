@@ -81,6 +81,7 @@ struct AnyModels {
     /// The (optional) smart-pointer generation models (`Box`/`Rc`/`Arc`).
     smart_pointer_models: SmartPointerModels,
     /// The (optional, alloc-requiring) unbounded slice/`Vec` generation models.
+    symbolic_str_model: Option<FnDef>,
     unbounded_models: UnboundedModels,
     /// Whether --constructor-args is enabled: under this heuristic-filter umbrella, generated
     /// ADT values additionally assume the type's mined invariant conjuncts.
@@ -121,6 +122,7 @@ impl AnyModels {
             kani_assume_safe: *kani_fns.get(&KaniModel::AssumeSafe.into()).unwrap(),
             kani_bounded_any: *kani_fns.get(&KaniModel::BoundedAny.into()).unwrap(),
             smart_pointer_models: SmartPointerModels::from_kani_functions(kani_fns),
+            symbolic_str_model: crate::kani_middle::symbolic_str_model(query_db),
             unbounded_models: UnboundedModels::from_kani_functions(kani_fns),
             constructor_args: query_db.args().autoharness_constructor_args,
             slice_bound: query_db.args().autoharness_slice_bound,
@@ -2495,6 +2497,26 @@ impl TransformPass for AutomaticHarnessPass {
             .arg_locals()
             .iter()
             .map(|local_decl| {
+                // Only direct immutable string arguments. Recursive generation for raw
+                // pointers and containers must retain its existing caveats.
+                if let Some(model) = crate::kani_middle::symbolic_str_instance(
+                    self.models.symbolic_str_model,
+                    local_decl.ty,
+                ) {
+                    let local = harness_body.new_local(
+                        local_decl.ty,
+                        source.span(harness_body.blocks()),
+                        local_decl.mutability,
+                    );
+                    harness_body.insert_call(
+                        &model,
+                        &mut source,
+                        InsertPosition::Before,
+                        vec![],
+                        Place::from(local),
+                    );
+                    return local;
+                }
                 call_kani_any_for_ty(
                     tcx,
                     self.models,

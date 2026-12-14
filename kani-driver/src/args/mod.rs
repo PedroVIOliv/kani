@@ -847,6 +847,21 @@ impl ValidateArgs for VerificationArgs {
                     "Invalid flag: --function is not supported in Kani.",
                 ));
             }
+            if self.common_args.unstable_features.contains(UnstableFeature::SymbolicUtf8)
+                && !self.common_args.quiet
+            {
+                eprintln!(
+                    "Experimental symbolic UTF-8 generation covers lengths through CBMC's configured maximum allocation size."
+                );
+            }
+            if self.concrete_playback.is_some()
+                && self.common_args.unstable_features.contains(UnstableFeature::SymbolicUtf8)
+            {
+                return Err(Error::raw(
+                    ErrorKind::ArgumentConflict,
+                    "Concrete playback cannot yet reconstruct symbolic UTF-8 contents. Remove --concrete-playback or use bounded string generation.",
+                ));
+            }
             if self.common_args.quiet && self.concrete_playback == Some(ConcretePlaybackMode::Print)
             {
                 return Err(Error::raw(

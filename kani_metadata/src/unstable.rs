@@ -101,6 +101,8 @@ pub enum UnstableFeature {
     Stubbing,
     /// Enable quantifiers [RFC 10](https://model-checking.github.io/kani/rfc/rfcs/0010-quantifiers.html)
     Quantifiers,
+    /// Generate immutable string slices using a symbolic UTF-8 projection.
+    SymbolicUtf8,
     /// Automatically check that uninitialized memory is not used.
     UninitChecks,
     /// Enable an unstable option or subcommand.

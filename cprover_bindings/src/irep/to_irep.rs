@@ -202,6 +202,18 @@ impl ToIrep for ExprValue {
                 sub: elems.iter().map(|x| x.to_irep(mm)).collect(),
                 named_sub: linear_map![],
             },
+            ExprValue::ArrayComprehension { variable, body } => Irep {
+                id: IrepId::ArrayComprehension,
+                sub: vec![
+                    Irep {
+                        id: IrepId::Tuple,
+                        sub: vec![variable.to_irep(mm)],
+                        named_sub: linear_map![],
+                    },
+                    body.to_irep(mm),
+                ],
+                named_sub: linear_map![],
+            },
             ExprValue::ArrayOf { elem } => {
                 Irep { id: IrepId::ArrayOf, sub: vec![elem.to_irep(mm)], named_sub: linear_map![] }
             }
@@ -781,6 +793,14 @@ impl goto_program::SymbolTable {
 impl ToIrep for Type {
     fn to_irep(&self, mm: &MachineModel) -> Irep {
         match self {
+            Type::SymbolicArray { typ, size } => Irep {
+                id: IrepId::Array,
+                sub: vec![typ.to_irep(mm)],
+                named_sub: linear_map![(
+                    IrepId::Size,
+                    Expr::symbol_expression(*size, Type::size_t()).to_irep(mm)
+                )],
+            },
             Type::Array { typ, size } => {
                 //CBMC expects the size to be a signed int constant.
                 let size = Expr::int_constant(*size, Type::ssize_t());

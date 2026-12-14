@@ -117,6 +117,8 @@ pub enum KaniModel {
     AnySliceRef,
     #[strum(serialize = "AnyStrRefModel")]
     AnyStrRef,
+    #[strum(serialize = "AnyStrRefUnboundedModel")]
+    AnyStrRefUnbounded,
     #[strum(serialize = "AnyWtf8RefModel")]
     AnyWtf8Ref,
     #[strum(serialize = "AssumeSafeModel")]
@@ -233,6 +235,8 @@ pub enum KaniHook {
     Assert,
     #[strum(serialize = "SliceValidityAssumeHook")]
     SliceValidityAssume,
+    #[strum(serialize = "ProjectUtf8Hook")]
+    ProjectUtf8,
     #[strum(serialize = "AssumeHook")]
     Assume,
     #[strum(serialize = "CheckHook")]
@@ -280,6 +284,7 @@ impl KaniModel {
                 | KaniModel::AnyRc
                 | KaniModel::AnySliceMutUnbounded
                 | KaniModel::AnySliceRefUnbounded
+                | KaniModel::AnyStrRefUnbounded
                 | KaniModel::AnyVecUnbounded
                 | KaniModel::NondetFn0
                 | KaniModel::NondetFn1
@@ -298,7 +303,7 @@ impl KaniHook {
     /// `kani` library, not in `core::kani` (the `no_core` flow used by `kani verify-std`), and it
     /// is not monomorphized into every crate that is compiled.
     pub fn is_optional(&self) -> bool {
-        matches!(self, KaniHook::SliceValidityAssume)
+        matches!(self, KaniHook::SliceValidityAssume | KaniHook::ProjectUtf8)
     }
 }
 

@@ -67,6 +67,11 @@ pub enum ExprValue {
     Array {
         elems: Vec<Expr>,
     },
+    /// An array whose value at each bound index is the body expression.
+    ArrayComprehension {
+        variable: Expr,
+        body: Expr,
+    },
     /// `typ x[width] = >>> {elem} <<<`
     ArrayOf {
         elem: Expr,
@@ -487,6 +492,11 @@ impl Expr {
                 let (s, c2) = sub(size);
                 (mk(ReadOk { ptr: p, size: s }), c1 || c2)
             }
+            ExprValue::ArrayComprehension { variable, body } => {
+                let (v, a) = sub(variable);
+                let (b, c) = sub(body);
+                (mk(ArrayComprehension { variable: v, body: b }), a || c)
+            }
             ExprValue::ArrayOf { elem } => {
                 let (e, c) = sub(elem);
                 (mk(ArrayOf { elem: e }), c)
@@ -583,6 +593,7 @@ impl Expr {
             // they contain may do. All we need to do are recursive calls.
             AddressOf(e) => e.is_side_effect(),
             Array { elems } => elems.iter().any(|e| e.is_side_effect()),
+            ArrayComprehension { body, .. } => body.is_side_effect(),
             ArrayOf { elem } => elem.is_side_effect(),
             BinOp { op: _, lhs, rhs } => lhs.is_side_effect() || rhs.is_side_effect(),
             ByteExtract { e, offset: _ } => e.is_side_effect(),
@@ -1221,6 +1232,17 @@ impl Expr {
     pub fn forall_expr(typ: Type, variable: Expr, domain: Expr) -> Expr {
         assert!(variable.is_symbol());
         expr!(Forall { variable, domain }, typ)
+    }
+
+    pub fn symbolic_array_constant(self, typ: Type) -> Expr {
+        assert_eq!(typ.base_type(), Some(self.typ()));
+        expr!(ArrayOf { elem: self }, typ)
+    }
+
+    pub fn array_comprehension(typ: Type, variable: Expr, body: Expr) -> Expr {
+        assert!(variable.is_symbol() && variable.typ().is_integer());
+        assert_eq!(typ.base_type(), Some(body.typ()));
+        expr!(ArrayComprehension { variable, body }, typ)
     }
 
     pub fn exists_expr(typ: Type, variable: Expr, domain: Expr) -> Expr {

@@ -141,6 +141,11 @@ impl GotocCtx<'_, '_> {
                 Type::IncompleteStruct { .. } => todo!(),
                 Type::IncompleteUnion { .. } => todo!(),
                 Type::InfiniteArray { .. } => todo!(),
+                Type::SymbolicArray { typ, size } => {
+                    write!(out, "[")?;
+                    debug_write_type(ctx, typ, out, indent + 2)?;
+                    write!(out, "; {size}]")?;
+                }
                 Type::Integer => write!(out, "integer")?,
                 Type::Pointer { typ } => {
                     write!(out, "*")?;

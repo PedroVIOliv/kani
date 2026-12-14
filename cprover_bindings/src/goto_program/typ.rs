@@ -22,6 +22,8 @@ use std::fmt::Debug;
 pub enum Type {
     /// `typ x[size]`. E.g. `unsigned int x[3]`
     Array { typ: Box<Type>, size: u64 },
+    /// Array with a symbolic number of elements (e.g. a C variable-length array).
+    SymbolicArray { typ: Box<Type>, size: InternedString },
     /// CBMC specific. `__CPROVER_bool x`. A single bit boolean
     Bool,
     /// `typ x : width`. e.g. `unsigned int x: 3`.
@@ -193,6 +195,7 @@ impl DatatypeComponent {
             | Empty
             | IncompleteStruct { .. }
             | IncompleteUnion { .. }
+            | SymbolicArray { .. }
             | InfiniteArray { .. }
             | VariadicCode { .. } => false,
 
@@ -291,6 +294,7 @@ impl Type {
         let concrete = self.unwrap_typedef();
         match concrete {
             Array { typ, .. }
+            | SymbolicArray { typ, .. }
             | CBitField { typ, .. }
             | FlexibleArray { typ }
             | Pointer { typ }
@@ -389,6 +393,7 @@ impl Type {
             Float => st.machine_model().float_width,
             IncompleteStruct { .. } => unreachable!("IncompleteStruct doesn't have a sizeof"),
             IncompleteUnion { .. } => unreachable!("IncompleteUnion doesn't have a sizeof"),
+            SymbolicArray { .. } => unreachable!("symbolic array has no static size"),
             InfiniteArray { .. } => unreachable!("InfiniteArray doesn't have a sizeof"),
             Integer => unreachable!("Integer doesn't have a sizeof"),
             Pointer { .. } => st.machine_model().pointer_width,
@@ -461,7 +466,7 @@ impl Type {
     pub fn is_array_like(&self) -> bool {
         let concrete = self.unwrap_typedef();
         match concrete {
-            Array { .. } | FlexibleArray { .. } | Vector { .. } => true,
+            Array { .. } | SymbolicArray { .. } | FlexibleArray { .. } | Vector { .. } => true,
             _ => false,
         }
     }
@@ -634,6 +639,7 @@ impl Type {
             | FlexibleArray { .. }
             | IncompleteStruct { .. }
             | IncompleteUnion { .. }
+            | SymbolicArray { .. }
             | InfiniteArray { .. }
             | VariadicCode { .. } => false,
 
@@ -686,6 +692,7 @@ impl Type {
             | FlexibleArray { .. }
             | IncompleteStruct { .. }
             | IncompleteUnion { .. }
+            | SymbolicArray { .. }
             | InfiniteArray { .. }
             | Struct { .. }
             | StructTag(_)
@@ -976,6 +983,7 @@ impl Type {
             | FlexibleArray { .. }
             | IncompleteStruct { .. }
             | IncompleteUnion { .. }
+            | SymbolicArray { .. }
             | InfiniteArray { .. }
             | VariadicCode { .. } => false,
 
@@ -1376,6 +1384,9 @@ impl Type {
 
             // Recursive cases
             Array { typ, size } => typ.zero_initializer(st).array_constant(*size),
+            SymbolicArray { typ, .. } => {
+                typ.zero_initializer(st).symbolic_array_constant(self.clone())
+            }
             InfiniteArray { typ } => typ.zero_initializer(st).infinite_array_constant(),
             Struct { components, .. } => {
                 let values: Vec<Expr> =

@@ -24,6 +24,31 @@ use self::attributes::KaniAttributes;
 use self::kani_functions::KaniModel;
 use strum_macros::EnumIter;
 
+/// Use a single resolver for direct argument eligibility and code generation.
+/// The model requires alloc, and the flag leaves existing bounded behavior opt-in.
+pub fn symbolic_str_model(db: &QueryDb) -> Option<FnDef> {
+    if !db.args().unstable_features.iter().any(|f| f == "symbolic-utf8") {
+        return None;
+    }
+    db.kani_functions().get(&KaniModel::AnyStrRefUnbounded.into()).copied()
+}
+
+pub fn symbolic_str_instance(model: Option<FnDef>, ty: Ty) -> Option<Instance> {
+    let model = model?;
+    let TyKind::RigidTy(RigidTy::Ref(_, inner, Mutability::Not)) = ty.kind() else {
+        return None;
+    };
+    if !matches!(inner.kind(), TyKind::RigidTy(RigidTy::Str)) {
+        return None;
+    }
+    let instance = Instance::resolve(model, &GenericArgs(vec![])).ok()?;
+    // The model returns &'static str. The argument in MIR has an erased
+    // lifetime, so check the pointee and shared mutability explicitly.
+    let output = instance.ty().kind().fn_sig()?.skip_binder().output();
+    matches!(output.kind(), TyKind::RigidTy(RigidTy::Ref(_, result, Mutability::Not)) if result == inner)
+        .then_some(instance)
+}
+
 /// Return an item's name for user-facing output and CBMC symbol pretty-names.
 ///
 /// [`Instance::name`] returns the item's absolute path. As of
