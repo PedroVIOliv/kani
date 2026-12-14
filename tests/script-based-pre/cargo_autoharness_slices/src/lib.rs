@@ -8,7 +8,8 @@
 // c.f. the `AnySliceRef` and `AnyStrRef` models. The "TEST NOTE" comments explain the expected
 // result per function.
 
-// TEST NOTE: should PASS: summing at most 16 u32s cannot overflow u64.
+// TEST NOTE: should FAIL with an unwinding assertion: `&[u32]` is generated unbounded, so the
+// default loop bound cannot cover arbitrary slice lengths.
 pub fn sum(xs: &[u32]) -> u64 {
     xs.iter().map(|&x| x as u64).sum()
 }
@@ -18,7 +19,8 @@ pub fn first(xs: &[u8]) -> u8 {
     xs[0]
 }
 
-// TEST NOTE: should PASS: writing through a mutable slice.
+// TEST NOTE: should FAIL with an unwinding assertion: `&mut [u8]` is generated unbounded, so
+// iterating over all elements exceeds the default loop bound.
 pub fn zero_all(xs: &mut [u8]) {
     for x in xs.iter_mut() {
         *x = 0;

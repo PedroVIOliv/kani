@@ -1156,12 +1156,20 @@ impl UnboundedModels {
         };
         let instance =
             Instance::resolve(def, &GenericArgs(vec![GenericArgKind::Type(elem)])).ok()?;
-        // Only use the model if its return type matches `ty` exactly (mirrors
-        // `smart_pointer_model_instance`): guards against generating an ill-typed value if the
-        // model's signature ever skews from the argument type (e.g. a `Vec<T, A>` with a
-        // non-`Global` allocator that slipped past `vec_elem_ty`).
+        // Guard against generating an ill-typed value if the model's signature ever skews from
+        // the argument type (e.g. a `Vec<T, A>` with a non-`Global` allocator that slipped past
+        // `vec_elem_ty`). For slice references, the models return `&'static [T]` / `&'static mut [T]`,
+        // whereas `ty` in MIR has erased regions, so compare pointee type and mutability rather
+        // than exact regions.
         let ret_ty = instance.ty().kind().fn_sig()?.skip_binder().output();
-        (ret_ty == ty).then_some(instance)
+        let matches = match (ret_ty.kind(), ty.kind()) {
+            (
+                TyKind::RigidTy(RigidTy::Ref(_, ret_inner, ret_mut)),
+                TyKind::RigidTy(RigidTy::Ref(_, ty_inner, ty_mut)),
+            ) => ret_inner == ty_inner && ret_mut == ty_mut,
+            _ => ret_ty == ty,
+        };
+        matches.then_some(instance)
     }
 }
 
