@@ -1,3 +1,7 @@
+> **Experimental branch · Symbolic UTF-8 for Kani**
+>
+> [Try the prototype](utf8-investigation/README.md) · [Three findings in unmodified Kani](utf8-investigation/README.md#three-findings-in-unmodified-kani) · [Soundness](utf8-investigation/SOUNDNESS.md) · [Measurements](utf8-investigation/COMPARISON.md)
+
 ![](./kani-logo.png)
 [![Kani regression](https://github.com/model-checking/kani/actions/workflows/kani.yml/badge.svg)](https://github.com/model-checking/kani/actions/workflows/kani.yml)
 [![Nightly: CBMC Latest](https://github.com/model-checking/kani/actions/workflows/cbmc-latest.yml/badge.svg)](https://github.com/model-checking/kani/actions/workflows/cbmc-latest.yml)
